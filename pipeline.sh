@@ -2,8 +2,8 @@
 # ---------------------------------------------------------------------------
 # pipeline.sh
 #
-#Process NOAA storm events data for a given year from the NOAA HTTPS server,
-#decompresses it, and converts it to a single GeoParquet with point geometry.
+# Process NOAA storm events data for a given year from the NOAA HTTPS server,
+# decompresses it, and converts it to a single GeoParquet with point geometry.
 #
 # Usage:    ./pipeline.sh 2024
 #           ./pipeline.sh          # defaults to 2024
@@ -28,11 +28,11 @@ set -euo pipefail
 # Year to process. Uses $1 if given, otherwise the default.
 # The ":-" syntax is required here: under `set -u`, a bare $1 with no argument
 # would abort the script instead of falling back.
-YEAR="${1:-2024}"                       # default year 
+YEAR="${1:-2024}"                       # default year
 
 # NOAA reissues each year's file periodically and stamps the rebuild date into
 # the filename. The file changes as NOAA rebuilds the dataset. If a download process fails, use the following directory
-#Link to find the current filename: https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/
+# Link to find the current filename: https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/
 
 
 BASE_URL="https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles"     # NOAA csvfiles directory URL
