@@ -81,28 +81,21 @@ fi
 # block because it is a join of two things already configured above.
 GZ_PATH="$RAW_DIR/$GZ_FILE"
 
-# TODO(16): skip the download when the file is already on disk.
-#           Which test operator means "exists and is not empty"?
+
 if [ -s "$GZ_PATH" ]; then
     echo "Already downloaded: $GZ_FILE"
 else
     echo "Downloading $GZ_FILE ..."
 
-    # TODO(17): fetch "$BASE_URL/$GZ_FILE" and write it to "$GZ_PATH".
-    #   -L             follow redirects (NOAA may redirect to a mirror)
-    #   -o <path>      write to this file instead of stdout
-    #   --fail         TODO(18): what does this change on a 404, and why does
-    #                  that matter given `set -e` at the top? without --fail, curl treats a 404 as a successful transfer of an error page and exits 0, so set 
-    #                  -e never fires and the HTML flows downstream. That "exits 0" detail is the non-obvious part, and it's what makes this comment worth rubric item 9
-    #   --progress-bar optional, but nice on a 40MB download
+    # -L follows redirects, -o writes to this path, --progress-bar shows progress.
+    # --fail is the one that matters: without it curl treats a 404 as a successful
+    # transfer of an error page and exits 0, so set -e never fires and the HTML
+    # would flow downstream to ogr2ogr.
     curl -L --fail -o "$GZ_PATH" "$BASE_URL/$GZ_FILE"
 
-    # TODO(19): even a "successful" curl can leave a useless file on disk
-    #           (an HTML error page, a truncated transfer). Check the size and
-    #           bail out if it is implausibly small for this dataset.
-    #             FILE_SIZE=$(wc -c < "$GZ_PATH")
-    #           Delete the bad file before you exit — otherwise the check on
-    #           line 16 above treats it as a good download on the next run.
+    # --fail catches a server that says no; this catches a transfer that succeeded
+    # at the HTTP level but produced garbage. Delete the bad file before exiting,
+    # or the -s check above treats it as a good download on the next run.
 
     FILE_SIZE=$(wc -c < "$GZ_PATH")
     if [ "$FILE_SIZE" -lt 10000 ]; then
@@ -117,34 +110,49 @@ fi
 # --- Step 3: Extract -------------------------------------------------------
 CSV_PATH="$RAW_DIR/$CSV_FILE"
 
-# TODO(20): same skip-or-do shape as Step 2. Which test, on which path?
-if [ ____ "$CSV_PATH" ]; then
+
+if [ -s "$CSV_PATH" ]; then
     echo "Already extracted: $CSV_FILE"
 else
     echo "Extracting $GZ_FILE ..."
 
-    # TODO(21): decompress "$GZ_PATH" to "$CSV_PATH".
-    #   Plain `gunzip "$GZ_PATH"` has two problems here:
-    #     1. it DELETES the .gz when it finishes, so your Step 2 check finds
-    #        nothing next run and re-downloads 12MB
-    #     2. it names the output after the input, giving you the long NOAA
-    #        filename rather than $CSV_FILE
-    #   Two ways out. The exercise used `gunzip -k` then `mv`
-    #   (process_storm_data.sh lines 80-83). The other uses `gunzip -c`, which
-    #   writes to stdout, plus a `>` redirect to land it at the name you want
-    #   in a single command. Pick one, and say in a comment why.
-    ____
 
-    # TODO(22): report the event count. `wc -l < "$CSV_PATH"` counts lines,
-    #   and the file has a header row, so events = lines - 1.
-    #   Arithmetic in bash: $(( expression ))
-    ROW_COUNT=____
-    echo "Extracted: $CSV_FILE (____ events)"
+    gunzip -c "$GZ_PATH" > "$CSV_PATH"
+
+    ROW_COUNT=$(( $(wc -l < "$CSV_PATH") - 1 ))
+    echo "Extracted: $CSV_FILE ($ROW_COUNT events)"
 fi
 
 
 # --- Step 4: Convert -------------------------------------------------------
-# TODO: ogr2ogr CSV -> GeoParquet at $PROCESSED_DIR/$PARQUET_FILE
+PARQUET_PATH="$PROCESSED_DIR/$PARQUET_FILE"
+
+if [ -s "$PARQUET_PATH" ]; then
+    echo "Already converted: $PARQUET_FILE"
+else
+    echo "Converting to GeoParquet ..."
+
+    # The Parquet driver cannot overwrite in place, and an interrupted run can leave
+    # a partial file that blocks every retry. -f so a missing file is not an error,
+    # which would otherwise kill the script on the very first run.
+    rm -f "$PARQUET_PATH"
+
+    # -oo AUTODETECT_TYPE=YES reads column types from the data; without it all 51
+    # columns land as strings, including the numeric ones.
+    # TODO: your own note on the BEGIN_ vs END_ coordinate choice, and on why
+    #       -a_srs (assign) is correct here rather than -t_srs (reproject).
+    ogr2ogr \
+        -f "Parquet" \
+        "$PARQUET_PATH" \
+        "$CSV_PATH" \
+        -oo AUTODETECT_TYPE=YES \
+        -oo X_POSSIBLE_NAMES=BEGIN_LON \
+        -oo Y_POSSIBLE_NAMES=BEGIN_LAT \
+        -a_srs EPSG:4326 
+        
+
+    echo "Created: $PARQUET_FILE ($(wc -c < "$PARQUET_PATH") bytes)"
+fi
 
 
 echo "Done."
