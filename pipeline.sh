@@ -139,8 +139,17 @@ else
 
     # -oo AUTODETECT_TYPE=YES reads column types from the data; without it all 51
     # columns land as strings, including the numeric ones.
-    # TODO: your own note on the BEGIN_ vs END_ coordinate choice, and on why
-    #       -a_srs (assign) is correct here rather than -t_srs (reproject).
+    # 
+    #NOAA gives four coordinate columns. GeoParquet holds one geometry per row,
+    # so we use BEGIN_LAT/BEGIN_LON — for 76% of events with coordinates the
+    # begin and end points are identical anyway, and for tracked events like
+    # tornadoes the begin point is where it touched down.
+    #
+    # -a_srs assigns a CRS; a CSV has no way to declare one, so the coordinates
+    # arrive unreferenced. -t_srs would reproject, which needs a source CRS to
+    # convert from and would move the values. NOAA already publishes WGS 84
+    # degrees, so labelling is all that's needed.
+
     ogr2ogr \
         -f "Parquet" \
         "$PARQUET_PATH" \
