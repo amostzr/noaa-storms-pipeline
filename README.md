@@ -43,7 +43,7 @@ Two quirks worth knowing before you query it:
 
 Requires GDAL (for `ogr2ogr`) and standard Unix utilities.
 
-    git clone https://github.com/{your-username}/noaa-storms-pipeline.git
+    git clone https://github.com/amostzr/noaa-storms-pipeline.git
     cd noaa-storms-pipeline
     chmod +x pipeline.sh
     ./pipeline.sh
@@ -58,7 +58,7 @@ Verify the output:
 
 ## What I learned
 
-The silent failureץ set -euo pipefail turned a missing year into a completely blank exit — grep signals "no match" with exit code 1, pipefail propagated it, and set -e killed the script at the config line before any of your error handling ran. I fixed it by isolating the lookup with || true and validating explicitly. This is the strongest one: a specific interaction between three flags, diagnosed and fixed.
+The silent failure set -euo pipefail turned a missing year into a completely blank exit — grep signals "no match" with exit code 1, pipefail propagated it, and set -e killed the script at the config line before any of your error handling ran. I fixed it by isolating the lookup with || true and validating explicitly. This is the strongest one: a specific interaction between three flags, diagnosed and fixed.
 
 Stale filenames. The exercise hardcoded c20260421; NOAA had since reissued as c20260728, so it would 404. Scraping the current filename costs an ordering dependency — BASE_URL has to be defined before the lookup — but survives reissues.
 
